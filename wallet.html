@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Wallet — Crypto Miner</title>
+<style>
+:root{
+  --bg:#0b0e12; --panel:#0f1720; --accent:#00ffd1; --muted:#90a0a8;
+  --good:#8be88d; --warn:#ffd166; --bad:#ff7b7b;
+  --up:#00baff; --down:#ff6c6c;
+}
+html,body{
+  height:100%;margin:0;
+  background:linear-gradient(180deg,#071018 0%, #0b0e12 100%);
+  font-family:Inter,system-ui,Segoe UI,Roboto,Arial;
+  color:var(--accent);
+}
+*{box-sizing:border-box;}
+.app{
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  padding:20px;
+  max-width:920px;
+  margin:auto;
+  gap:16px;
+}
+header{
+  display:flex;justify-content:space-between;align-items:center;
+  background:rgba(255,255,255,.03);
+  padding:14px 18px;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.05);
+  box-shadow:0 0 20px rgba(0,0,0,.6);
+}
+.title{font-weight:700;font-size:18px;color:#eaffff;}
+button{
+  background:var(--accent);
+  border:none;
+  color:#002020;
+  padding:8px 14px;
+  border-radius:8px;
+  font-weight:700;
+  cursor:pointer;
+}
+button:hover{opacity:0.85;}
+.panel{
+  background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border-radius:12px;
+  padding:16px;
+  border:1px solid rgba(255,255,255,0.03);
+  box-shadow:0 6px 30px rgba(0,0,0,0.6);
+}
+.wallet-summary{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(270px,1fr));
+  gap:12px;
+}
+.asset{
+  background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:10px;
+  padding:10px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  position:relative;
+}
+.asset .top{
+  display:flex;justify-content:space-between;align-items:center;
+}
+.asset .left{display:flex;align-items:center;gap:8px;}
+.asset .icon{
+  width:34px;height:34px;border-radius:8px;
+  display:grid;place-items:center;
+  background:linear-gradient(180deg,#062026,#08333a);
+  font-weight:700;color:#fff;
+}
+.asset canvas{
+  width:100%;height:60px;margin-top:4px;
+  background:rgba(255,255,255,.02);border-radius:6px;
+}
+.price-change.up{color:var(--up);}
+.price-change.down{color:var(--down);}
+.muted{color:var(--muted);font-size:12px;}
+.total{font-size:22px;font-weight:800;color:#aff;margin-bottom:12px;}
+canvas#chartCanvas{width:100%;height:220px;background:rgba(255,255,255,.02);border-radius:8px;}
+.swap-panel{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:16px;margin-top:12px;}
+.swap-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;}
+input,select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.3);color:#eaffff;font-size:14px;}
+input:focus,select:focus{outline:1px solid var(--accent);}
+label{font-size:13px;color:#90a0a8;margin-bottom:4px;display:block;}
+table{width:100%;border-collapse:collapse;font-size:14px;color:#cfe;}
+th,td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08);}
+th{text-align:left;color:#9ff;font-weight:600;background:rgba(255,255,255,.03);}
+tbody tr:hover{background:rgba(255,255,255,.03);}
+.text-right{text-align:right;}
+.footer{text-align:center;color:var(--muted);font-size:13px;margin-top:auto;padding:10px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title">Wallet Overview</div>
+    <button id="backBtn">← Kembali ke Game</button>
+  </header>
+
+  <div class="panel">
+    <div class="total">Total Portfolio: $<span id="totalUSD">0.00</span></div>
+    <div class="wallet-summary" id="walletAssets"></div>
+  </div>
+
+  <div class="panel">
+    <div style="font-weight:700;margin-bottom:8px">📈 Total Portfolio Simulation</div>
+    <canvas id="chartCanvas"></canvas>
+  </div>
+
+  <!-- SWAP PANEL -->
+  <div class="panel swap-panel">
+    <div style="font-weight:700;margin-bottom:8px">💱 Swap / Convert Asset</div>
+    <div class="swap-grid">
+      <div>
+        <label>Dari</label>
+        <select id="fromCoin">
+          <option value="MEME">MEME</option>
+          <option value="USDT">USDT</option>
+          <option value="BTC">BTC</option>
+        </select>
+      </div>
+      <div>
+        <label>Ke</label>
+        <select id="toCoin">
+          <option value="USDT">USDT</option>
+          <option value="MEME">MEME</option>
+          <option value="BTC">BTC</option>
+        </select>
+      </div>
+    </div>
+    <div class="swap-grid">
+      <div><label>Jumlah</label><input type="number" id="amountFrom" placeholder="Masukkan jumlah" min="0" step="any" /></div>
+      <div><label>Estimasi Terima</label><input type="text" id="amountTo" readonly /></div>
+    </div>
+    <button id="swapBtn">Tukar Sekarang</button>
+    <div class="muted" style="margin-top:6px;">* Fee 1% dari nilai tukar.</div>
+  </div>
+
+  <div class="panel">
+    <div style="font-weight:700;margin-bottom:8px">Riwayat Transaksi</div>
+    <table id="txTable"><thead><tr><th>Waktu</th><th>Jenis</th><th>Keterangan</th><th class="text-right">Jumlah</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="footer">Crypto Miner Wallet — Simulasi Offline Dinamis (localStorage)</div>
+</div>
+
+<script>
+const PRICE_RANGE = {
+  MEME: {min:0.01,max:0.7,midL:0.25,midH:0.45},
+  USDT: {min:0.5,max:2.6,midL:1.0,midH:1.8},
+  BTC:  {min:67000,max:132000,midL:87000,midH:102000}
+};
+
+let PRICE = JSON.parse(localStorage.getItem('cm_price_data')||'{}');
+if(!PRICE.MEME) PRICE = {MEME:0.1,USDT:1,BTC:100000};
+let LAST_PRICE = structuredClone(PRICE);
+
+let wallet = JSON.parse(localStorage.getItem('cm_wallet_bal')||'{}');
+if(!wallet.MEME) wallet={MEME:10,USDT:5,BTC:0.001};
+
+// chart data
+let chartData = JSON.parse(localStorage.getItem('cm_chart_data')||'[]');
+let perCoinData = JSON.parse(localStorage.getItem('cm_percoin_data')||'{}');
+if(!perCoinData.MEME) perCoinData={MEME:[PRICE.MEME],USDT:[PRICE.USDT],BTC:[PRICE.BTC]};
+
+// ===== RENDER =====
+function renderAssets(){
+  const el=document.getElementById('walletAssets');
+  el.innerHTML='';
+  let totalUSD=0;
+  const coins=[
+    {id:"MEME",name:"MEME Coin",color:"#00ffd1",icon:"💠"},
+    {id:"USDT",name:"Tether (USDT)",color:"#26ff8a",icon:"💵"},
+    {id:"BTC",name:"Bitcoin",color:"#f7931a",icon:"₿"}
+  ];
+  for(const c of coins){
+    const val=wallet[c.id]||0;
+    const usd=val*PRICE[c.id];
+    totalUSD+=usd;
+    const change = PRICE[c.id]>LAST_PRICE[c.id]?"up":"down";
+    const diff = ((PRICE[c.id]-LAST_PRICE[c.id])/LAST_PRICE[c.id])*100;
+    const div=document.createElement('div');
+    div.className='asset';
+    div.innerHTML=`
+      <div class="top">
+        <div class="left">
+          <div class="icon" style="color:${c.color}">${c.icon}</div>
+          <div>
+            <div style="font-weight:700">${c.name}</div>
+            <div class="muted">${val.toFixed(6)} ${c.id}</div>
+          </div>
+        </div>
+        <div class="right">
+          <div>$${usd.toFixed(2)}</div>
+          <div class="price-change ${change}">${diff>0?'+':''}${diff.toFixed(2)}%</div>
+        </div>
+      </div>
+      <canvas id="chart_${c.id}"></canvas>`;
+    el.appendChild(div);
+    drawMiniChart(c.id, c.color);
+  }
+  document.getElementById('totalUSD').textContent=totalUSD.toFixed(2);
+  return totalUSD;
+}
+
+// ===== MINI CHARTS =====
+function drawMiniChart(id,color){
+  const cv=document.getElementById('chart_'+id);
+  const ctx=cv.getContext('2d');
+  cv.width=cv.clientWidth; cv.height=cv.clientHeight;
+  const data=perCoinData[id]||[];
+  if(data.length<2)return;
+  const max=Math.max(...data),min=Math.min(...data),range=max-min||1;
+  ctx.beginPath();
+  data.forEach((v,i)=>{
+    const x=(i/(data.length-1))*cv.width;
+    const y=cv.height - ((v-min)/range)*cv.height;
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle=color;
+  ctx.lineWidth=1.5;
+  ctx.stroke();
+}
+
+// ===== TOTAL CHART =====
+const canvas=document.getElementById('chartCanvas');
+const ctx=canvas.getContext('2d');
+function resizeCanvas(){canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;}
+window.addEventListener('resize',resizeCanvas);resizeCanvas();
+function drawChart(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(chartData.length<2)return;
+  const max=Math.max(...chartData),min=Math.min(...chartData),range=max-min||1;
+  ctx.beginPath();
+  chartData.forEach((v,i)=>{
+    const x=(i/(chartData.length-1))*canvas.width;
+    const y=canvas.height - ((v-min)/range)*canvas.height;
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle='#00ffd1';
+  ctx.lineWidth=2;
+  ctx.stroke();
+}
+
+// ===== PRICE UPDATE =====
+function weightedRandom(r){
+  const {min,max,midL,midH}=PRICE_RANGE[r];
+  const chance=Math.random()*100;
+  if(chance<0.1)return max;
+  if(chance<5)return (midL+midH)/2;
+  return min+Math.random()*(midL-min);
+}
+function updatePrices(){
+  LAST_PRICE=structuredClone(PRICE);
+  for(const k in PRICE){
+    PRICE[k]=+weightedRandom(k).toFixed(k==="BTC"?0:3);
+    perCoinData[k].push(PRICE[k]);
+    if(perCoinData[k].length>60)perCoinData[k].shift();
+  }
+  localStorage.setItem('cm_price_data',JSON.stringify(PRICE));
+  localStorage.setItem('cm_percoin_data',JSON.stringify(perCoinData));
+  const total=renderAssets();
+  chartData.push(total);
+  if(chartData.length>60)chartData.shift();
+  localStorage.setItem('cm_chart_data',JSON.stringify(chartData));
+  drawChart();
+}
+
+// ===== SWAP =====
+function updateEstimate(){
+  const f=document.getElementById('fromCoin').value;
+  const t=document.getElementById('toCoin').value;
+  const a=parseFloat(document.getElementById('amountFrom').value)||0;
+  if(f===t||a<=0){document.getElementById('amountTo').value='';return;}
+  const val=a*PRICE[f]*0.99/PRICE[t];
+  document.getElementById('amountTo').value=val.toFixed(6);
+}
+document.getElementById('fromCoin').onchange=updateEstimate;
+document.getElementById('toCoin').onchange=updateEstimate;
+document.getElementById('amountFrom').oninput=updateEstimate;
+document.getElementById('swapBtn').onclick=()=>{
+  const f=document.getElementById('fromCoin').value;
+  const t=document.getElementById('toCoin').value;
+  const a=parseFloat(document.getElementById('amountFrom').value)||0;
+  if(f===t||a<=0||wallet[f]<a){alert('Invalid swap');return;}
+  const val=a*PRICE[f]*0.99/PRICE[t];
+  wallet[f]-=a;wallet[t]=(wallet[t]||0)+val;
+  localStorage.setItem('cm_wallet_bal',JSON.stringify(wallet));
+  const txList=JSON.parse(localStorage.getItem('cm_wallet_tx')||'[]');
+  txList.push({time:Date.now(),type:'SWAP',amount:a,note:`${f}→${t} (${val.toFixed(6)} ${t})`});
+  localStorage.setItem('cm_wallet_tx',JSON.stringify(txList));
+  document.getElementById('amountFrom').value='';
+  document.getElementById('amountTo').value='';
+  renderAssets();drawChart();renderTx();
+  alert(`Sukses tukar ${a} ${f} → ${val.toFixed(6)} ${t}`);
+};
+
+// ===== TRANSAKSI =====
+function renderTx(){
+  const tb=document.querySelector('#txTable tbody');
+  const tx=JSON.parse(localStorage.getItem('cm_wallet_tx')||'[]').reverse();
+  tb.innerHTML='';
+  if(!tx.length){tb.innerHTML='<tr><td colspan="4" style="text-align:center;color:#777;">Belum ada transaksi</td></tr>';return;}
+  for(const x of tx.slice(0,20)){
+    const d=new Date(x.time);
+    const sign=x.type==='SWAP'?'⇄':'+';
+    const c=x.type==='SWAP'?'#ffd166':'#8be88d';
+    tb.innerHTML+=`<tr><td>${d.toLocaleString()}</td><td>${x.type}</td><td>${x.note||''}</td><td class="text-right" style="color:${c};">${sign}${x.amount.toFixed(4)}</td></tr>`;
+  }
+}
+
+// ===== INIT =====
+document.getElementById('backBtn').onclick=()=>location.href='index.html';
+renderAssets();renderTx();drawChart();
+updatePrices();
+setInterval(updatePrices,60000); // ubah ke 10000 (10 detik) untuk test cepat
+</script>
+</body>
+</html>
